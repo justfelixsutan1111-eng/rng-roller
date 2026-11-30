@@ -11,7 +11,7 @@ while ur at it, follow us on insta: https://www.instagram.com/rngroller?exln=MTV
 # Credits
 
 ### Playtesters
-1. @LadiesMan217
+1. @umrhehe
 2. @klabusterbeeren
 
 ### Idea Soldiers

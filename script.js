@@ -301,6 +301,17 @@
     syncTimer = setTimeout(() => pushCloud(false), 3000);
   }
 
+    async function forceSignOut(msg) {
+    try { await sb.auth.signOut({ scope: "local" }); } catch {}
+    cloudUser = null;
+    username = "";
+    lastCloudJson = "";
+    resetViewToFresh(false);
+    setAuthMode("signup");
+    setCloudStatus(msg);
+    openModal(true);
+  }
+
   async function pushCloud(force = false) {
     if (!sb || !ready()) return false;
     if (cloudBusy && !force) return false;
@@ -325,6 +336,10 @@
       setCloudStatus("Synced @" + username + " · " + new Date().toLocaleTimeString());
       return true;
     } catch (err) {
+      if ((err.message || "").includes("player_saves_user_id_fkey")) {
+        await forceSignOut("Your old account was removed. Please create a new account.");
+        return false;
+      }
       setCloudStatus("Sync failed: " + (err.message || "check connection"));
       return false;
     } finally {
@@ -364,6 +379,13 @@
     if (!sb || !cloudUser) return;
     setCloudStatus("Loading your cloud save...");
     try {
+      // Verify the account still exists in Supabase Auth (not a deleted cached session).
+      const { data: authCheck, error: authErr } = await sb.auth.getUser();
+      if (authErr || !authCheck?.user) {
+        await forceSignOut("Your old account was removed. Please create a new account.");
+        return;
+      }
+
       const { data, error } = await sb
         .from("player_saves")
         .select("username, save_data")
@@ -385,6 +407,29 @@
         render();
         return;
       }
+
+      const pending = cloudUser.user_metadata?.username;
+      if (pending && USER_RE.test(pending)) {
+        const { data: avail } = await sb.rpc("is_username_available", { check_name: pending });
+        if (avail) {
+          username = pending;
+          s = fresh();
+          if (await pushCloud(true)) {
+            closeModal();
+            startGlobalFeatures();
+            render();
+            return;
+          }
+        }
+      }
+      username = "";
+      setCloudStatus("Pick a unique username to start playing.");
+      openModal(true);
+    } catch (err) {
+      setCloudStatus("Could not load cloud save: " + (err.message || "check connection"));
+      openModal(true);
+    }
+  }
 
       // Signed in, but no player_saves row yet (e.g., pending username)
       const pending = cloudUser.user_metadata?.username;

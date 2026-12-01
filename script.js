@@ -11,6 +11,8 @@
   const CINEMATIC_MIN = 4;
   const FOCUS_WIDTH = 0.10;
   const USER_RE = /^[A-Za-z0-9_]{3,20}$/;
+  const toAuthEmail = name => name.trim().toLowerCase() + "@rngroller.local";
+
 
   const rarities = [
     ["Common",       680000,     3, "#c4cede"],
@@ -235,7 +237,8 @@
     authMode = mode;
     $("modeLogin").setAttribute("aria-pressed", String(mode === "login"));
     $("modeSignup").setAttribute("aria-pressed", String(mode === "signup"));
-    $("usernameField").hidden = mode !== "signup";
+    $("userCheck").textContent = "";
+    $("userCheck").className = "check";
     $("cloudSubmit").textContent = mode === "signup" ? "Create account" : "Log in";
   }
   $("modeLogin").onclick = () => setAuthMode("login");
@@ -252,7 +255,7 @@
     $("accountPill").textContent = complete ? "@" + username : "Sign in";
     $("settingsCloudBadge").textContent = complete ? "@" + username : "Signed out";
     $("settingsCloudSummary").textContent = complete
-      ? "Signed in as @" + username + " (" + cloudUser.email + ")."
+      ? "Signed in as @" + username + "."
       : "Account required to play and sync progress.";
     $("cloudAuth").hidden = signedIn;
     $("cloudClaim").hidden = !signedIn || complete;
@@ -260,7 +263,6 @@
     if (complete) {
       rows($("cloudInfo"), [
         ["Username", "@" + username],
-        ["Email", cloudUser.email],
         ["Lifetime money", cash(s.earned)],
         ["Total rolls", num(s.manual + s.automatic)]
       ]);
@@ -292,7 +294,15 @@
       }, 320);
     });
   }
-  bindUsernameCheck($("cloudUser"), $("userCheck"), ok => { signupNameOk = ok; });
+  bindUsernameCheck($("cloudUser"), $("userCheck"), ok => {
+    if (authMode !== "signup") {
+      $("userCheck").textContent = "";
+      $("userCheck").className = "check";
+      signupNameOk = false;
+      return;
+    }
+    signupNameOk = ok;
+  });
   bindUsernameCheck($("claimUser"), $("claimCheck"), ok => { claimNameOk = ok; });
 
   function scheduleSync() {
@@ -884,13 +894,13 @@
 
   if (sb) {
     $("cloudSubmit").onclick = async () => {
-      const email = $("cloudEmail").value.trim();
+      const uname = $("cloudUser").value.trim();
       const password = $("cloudPass").value;
-      if (!email || password.length < 6) return setCloudStatus("Enter a valid email and a 6+ character password.");
+      if (!USER_RE.test(uname)) return setCloudStatus("Username must be 3–20 letters, numbers, or underscores.");
+      if (password.length < 6) return setCloudStatus("Password must be at least 6 characters.");
 
+      const email = toAuthEmail(uname);
       if (authMode === "signup") {
-        const uname = $("cloudUser").value.trim();
-        if (!USER_RE.test(uname)) return setCloudStatus("Username must be 3–20 letters, numbers, or underscores.");
         if (!signupNameOk) {
           const { data: avail } = await sb.rpc("is_username_available", { check_name: uname });
           if (!avail) return setCloudStatus("That username is already taken.");
@@ -898,11 +908,11 @@
         setCloudStatus("Creating account...");
         const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username: uname } } });
         if (error) return setCloudStatus(error.message);
-        if (!data.session) setCloudStatus("Account created! Check your email to confirm, then log in.");
+        if (!data.session) setCloudStatus("Turn off Confirm Email in Supabase Auth settings, then try again.");
       } else {
         setCloudStatus("Logging in...");
         const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) setCloudStatus(error.message);
+        if (error) setCloudStatus("Wrong username or password.");
       }
     };
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>RNG Roller — 0.43 Beta</title>
+  <title>RNG Roller — 0.5 Beta</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="script.js"></script>
@@ -12,11 +12,15 @@
   <main>
     <header class="mast">
       <h1 class="game-title">RNG <span>Roller</span></h1>
-      <span class="tag">0.43 Beta</span>
+      <div class="mast-right">
+        <button id="accountPill" class="pill" type="button">Sign in</button>
+        <span class="tag">0.5 Beta</span>
+      </div>
     </header>
 
     <nav aria-label="Game pages">
       <button data-page="game" aria-current="page">Game</button>
+      <button data-page="global">Global</button>
       <button data-page="stats">Statistics</button>
       <button data-page="log">Changelog</button>
       <button data-page="settings">Settings</button>
@@ -57,7 +61,7 @@
               <h2>Collection</h2>
               <span id="found" class="tag">0 / 10</span>
             </header>
-            <p>Select a tier to inspect its current odds.</p>
+            <p>Select a tier to inspect its current odds and worldwide count.</p>
             <div id="collection" class="collection"></div>
 
             <div id="detail" class="detail" hidden>
@@ -96,32 +100,65 @@
       </div>
     </section>
 
+    <section id="global" class="page" tabindex="-1" hidden>
+      <div class="layout">
+        <div class="column">
+          <article>
+            <header>
+              <h2>Global Leaderboard</h2>
+              <button id="refreshGlobal" class="mini" type="button">Refresh</button>
+            </header>
+            <div class="seg" role="group" aria-label="Sort leaderboard">
+              <button class="segBtn" data-sort="earned" aria-pressed="true" type="button">Money</button>
+              <button class="segBtn" data-sort="rarity" aria-pressed="false" type="button">Best Rarity</button>
+              <button class="segBtn" data-sort="rolls" aria-pressed="false" type="button">Rolls</button>
+            </div>
+            <div id="leaderboard" class="list"></div>
+          </article>
+
+          <article>
+            <header>
+              <h2>Worldwide Rarity Counter</h2>
+              <span id="worldTotal" class="tag">0 rolls</span>
+            </header>
+            <div id="worldCounts" class="world-grid"></div>
+          </article>
+        </div>
+
+        <div class="column">
+          <article>
+            <header>
+              <h2>Live Rare-Drop Feed</h2>
+              <span class="tag live-tag">Live</span>
+            </header>
+            <p>Legendary and higher drops pulled by players in real time.</p>
+            <div id="rareFeed" class="feed"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section id="stats" class="page" tabindex="-1" hidden>
-      <article>
-        <h2>Statistics</h2>
-        <dl id="numbers"></dl>
-      </article>
-      <article>
-        <h2>Rarity breakdown</h2>
-        <div id="bars"></div>
-      </article>
+      <article><h2>Statistics</h2><dl id="numbers"></dl></article>
+      <article><h2>Rarity breakdown</h2><div id="bars"></div></article>
     </section>
 
     <section id="log" class="page" tabindex="-1" hidden>
       <article>
         <h2>Changelog</h2>
 
-        <h3>0.43 Beta</h3>
+        <h3>0.5 Beta · Go Global</h3>
         <ul>
-          <li>Removed local saves</li>
-          <li>Updated reset progress button</li>
+          <li>Global Leaderboard, Live Rare-Drop Feed, and Worldwide Rarity Counter.</li>
+          <li>Mandatory cloud accounts with unique usernames and a Cloud Save pop-up.</li>
+          <li>Added sound effects with volume control and revamped Settings.</li>
+          <li>Removed the Focus Width upgrade (zone is now fixed at 10%).</li>
         </ul>
 
         <h3>0.42 Beta</h3>
         <ul>
           <li>Improved liquid glass UI with clearer frosted panels, brighter edges, and deeper ambient lighting.</li>
           <li>Upgraded the roll card, buttons, and active tab pill with a glass lens look.</li>
-          <li>Added DATABASE and cloud saves (sign up and log in)</li>
         </ul>
 
         <h3>0.41 Beta</h3>
@@ -139,62 +176,106 @@
 
         <h3>0.35 Beta · Quality of life</h3>
         <p>Configurable auto-stop, Buy Max for Luck, hidden collection entries, and expanded settings.</p>
-
         <h3>0.3 Beta · Name change</h3>
         <p>RNG Roller introduced money, ten rarities, full auto payouts, and roll animations.</p>
-
         <h3>0.2 Beta · Improving</h3>
         <p>Focus applies to auto rolls. Luck is uncapped, and Auto Speed replaces Coin Bonus.</p>
-
         <h3>0.15 Beta · Convenience</h3>
         <p>Removed the manual cooldown and introduced Settings.</p>
-
         <h3>0.1 Beta · RNG 101</h3>
         <p>First release: rolls, rarities, upgrades, Focus, collection, and statistics.</p>
       </article>
     </section>
 
     <section id="settings" class="page" tabindex="-1" hidden>
-      <article>
-        <h2>Settings</h2>
-
-        <label>Auto-stop at or above <select id="threshold"></select></label>
-        <p>Auto-stop switches auto off. A rare reveal by itself only pauses it.</p>
-
-        <label><input id="pauseOutsideGame" type="checkbox"> Pause auto outside Game</label>
-        <label><input id="rollAnimation" type="checkbox"> Animate rolls and rare reveals</label>
-        <label><input id="reducedMotion" type="checkbox"> Reduce motion</label>
-        <p>With roll effects off, rare drops use a short, still reveal. The game also respects your device’s reduced-motion preference.</p>
-
-        <label><input id="confirmReset" type="checkbox"> Confirm before resetting progress</label>
-        <button id="reset" class="danger">Reset progress</button>
-      </article>
-
-      <article id="cloudCard">
-        <header>
-          <h2>Cloud Save</h2>
-          <span id="cloudBadge" class="tag">Signed out</span>
-        </header>
-        <p id="cloudStatus">Sign in to sync your save across devices.</p>
-
-        <div id="cloudAuth" class="cloud-form">
-          <input id="cloudEmail" type="email" placeholder="Email" autocomplete="email">
-          <input id="cloudPass" type="password" placeholder="Password (6+ chars)" autocomplete="current-password">
-          <div class="controls">
-            <button id="cloudLogin" class="primary" type="button">Log in</button>
-            <button id="cloudSignup" type="button">Sign up</button>
+      <div class="settings-grid">
+        <article>
+          <header>
+            <h2>Cloud Account</h2>
+            <span id="settingsCloudBadge" class="tag">Signed out</span>
+          </header>
+          <p id="settingsCloudSummary">Manage your account and sync your cloud save.</p>
+          <div class="controls" style="margin-top:12px">
+            <button id="openCloudModal" class="primary" type="button">Open Cloud Save</button>
           </div>
-        </div>
+        </article>
 
-        <div id="cloudActions" class="controls" hidden>
-          <button id="cloudSync" class="primary" type="button">Sync now</button>
-          <button id="cloudLogout" type="button">Sign out</button>
-        </div>
-      </article>
+        <article>
+          <h2>Audio &amp; Effects</h2>
+          <label><input id="sfxEnabled" type="checkbox"> Sound effects (SFX)</label>
+          <label class="range-row">
+            <span>SFX volume</span>
+            <input id="sfxVolume" type="range" min="0" max="100" step="5">
+            <small id="sfxVolLabel">60%</small>
+          </label>
+          <label><input id="rollAnimation" type="checkbox"> Animate rolls and rare reveals</label>
+          <label><input id="reducedMotion" type="checkbox"> Reduce motion</label>
+        </article>
+
+        <article>
+          <h2>Automation &amp; Alerts</h2>
+          <label>Auto-stop at or above <select id="threshold"></select></label>
+          <p>Auto-stop switches auto off. A rare reveal alone only pauses it.</p>
+          <label><input id="pauseOutsideGame" type="checkbox"> Pause auto outside Game</label>
+          <label><input id="globalToasts" type="checkbox"> Show live global rare-drop pop-ups</label>
+        </article>
+
+        <article>
+          <h2>Danger Zone</h2>
+          <label><input id="confirmReset" type="checkbox"> Confirm before resetting progress</label>
+          <button id="reset" class="danger" type="button">Reset cloud progress</button>
+        </article>
+      </div>
     </section>
 
     <footer>Cloud saves via Supabase · No offline rewards</footer>
   </main>
+
+  <div id="liveToast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="cloudModal" class="modal" aria-labelledby="cloudTitle">
+    <div class="modal-card">
+      <header>
+        <h2 id="cloudTitle">Cloud Save</h2>
+        <button id="closeCloudModal" class="mini" type="button" hidden>Close</button>
+      </header>
+      <p id="cloudStatus">Sign in or create an account to play RNG Roller.</p>
+
+      <div id="cloudAuth" class="cloud-form">
+        <div class="seg" role="group" aria-label="Account mode">
+          <button id="modeLogin" class="segBtn" aria-pressed="true" type="button">Log in</button>
+          <button id="modeSignup" class="segBtn" aria-pressed="false" type="button">Sign up</button>
+        </div>
+
+        <div id="usernameField" class="field" hidden>
+          <input id="cloudUser" type="text" maxlength="20" placeholder="Username (3–20 letters/numbers/_)" autocomplete="username">
+          <small id="userCheck" class="check"></small>
+        </div>
+
+        <input id="cloudEmail" type="email" placeholder="Email" autocomplete="email">
+        <input id="cloudPass" type="password" placeholder="Password (6+ chars)" autocomplete="current-password">
+
+        <button id="cloudSubmit" class="primary" type="button">Log in</button>
+      </div>
+
+      <div id="cloudClaim" class="cloud-form" hidden>
+        <p>Choose a unique username for the leaderboard to finish setup.</p>
+        <div class="field">
+          <input id="claimUser" type="text" maxlength="20" placeholder="Username (3–20 letters/numbers/_)">
+          <small id="claimCheck" class="check"></small>
+        </div>
+        <button id="claimSubmit" class="primary" type="button">Save username</button>
+      </div>
+
+      <div id="cloudConnected" hidden>
+        <dl id="cloudInfo"></dl>
+        <div class="controls" style="margin-top:14px">
+          <button id="cloudSync" class="primary" type="button">Sync now</button>
+          <button id="cloudLogout" type="button">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="cinema" aria-labelledby="filmName" aria-describedby="filmReward">
     <div class="scene">

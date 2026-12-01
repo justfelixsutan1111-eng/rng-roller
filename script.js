@@ -301,7 +301,7 @@
     syncTimer = setTimeout(() => pushCloud(false), 3000);
   }
 
-    async function forceSignOut(msg) {
+  async function forceSignOut(msg) {
     try { await sb.auth.signOut({ scope: "local" }); } catch {}
     cloudUser = null;
     username = "";
@@ -379,7 +379,6 @@
     if (!sb || !cloudUser) return;
     setCloudStatus("Loading your cloud save...");
     try {
-      // Verify the account still exists in Supabase Auth (not a deleted cached session).
       const { data: authCheck, error: authErr } = await sb.auth.getUser();
       if (authErr || !authCheck?.user) {
         await forceSignOut("Your old account was removed. Please create a new account.");
@@ -408,30 +407,6 @@
         return;
       }
 
-      const pending = cloudUser.user_metadata?.username;
-      if (pending && USER_RE.test(pending)) {
-        const { data: avail } = await sb.rpc("is_username_available", { check_name: pending });
-        if (avail) {
-          username = pending;
-          s = fresh();
-          if (await pushCloud(true)) {
-            closeModal();
-            startGlobalFeatures();
-            render();
-            return;
-          }
-        }
-      }
-      username = "";
-      setCloudStatus("Pick a unique username to start playing.");
-      openModal(true);
-    } catch (err) {
-      setCloudStatus("Could not load cloud save: " + (err.message || "check connection"));
-      openModal(true);
-    }
-  }
-
-      // Signed in, but no player_saves row yet (e.g., pending username)
       const pending = cloudUser.user_metadata?.username;
       if (pending && USER_RE.test(pending)) {
         const { data: avail } = await sb.rpc("is_username_available", { check_name: pending });

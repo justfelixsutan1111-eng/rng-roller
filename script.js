@@ -147,6 +147,7 @@
   let globalSort = "earned", worldCounts = Array(10).fill(0), feedItems = [];
   let feedChannel = null, toastTimer = 0, checkTimer = 0, lastCheckSeq = 0;
   let signupNameOk = false, claimNameOk = false;
+  let statView = "share", statSort = "rarity";
 
   const cps = () => 2 + s.levels.speed;
   const charges = () => 5 + s.levels.reserve;
@@ -269,11 +270,12 @@
     }
   }
 
-  function bindUsernameCheck(inputEl, labelEl, onResult) {
+  function bindUsernameCheck(inputEl, labelEl, onResult, onlySignup = false) {
     inputEl.addEventListener("input", () => {
       const val = inputEl.value.trim();
       onResult(false);
       clearTimeout(checkTimer);
+      if (onlySignup && authMode !== "signup") return;
       if (!val) { labelEl.textContent = ""; labelEl.className = "check"; return; }
       if (!USER_RE.test(val)) {
         labelEl.textContent = "Use 3–20 letters, numbers, or underscores.";
@@ -285,8 +287,9 @@
       const seq = ++lastCheckSeq;
       checkTimer = setTimeout(async () => {
         if (!sb) return;
+        if (onlySignup && authMode !== "signup") return;
         const { data, error } = await sb.rpc("is_username_available", { check_name: val });
-        if (seq !== lastCheckSeq) return;
+        if (seq !== lastCheckSeq || (onlySignup && authMode !== "signup")) return;
         if (error) { labelEl.textContent = "Could not check username."; labelEl.className = "check bad"; return; }
         onResult(Boolean(data));
         labelEl.textContent = data ? "Available" : "Taken";
@@ -302,7 +305,7 @@
       return;
     }
     signupNameOk = ok;
-  });
+  }, true);
   bindUsernameCheck($("claimUser"), $("claimCheck"), ok => { claimNameOk = ok; });
 
   function scheduleSync() {
@@ -498,13 +501,19 @@
     return Math.floor(sec / 86400) + "d ago";
   }
 
+  const FEED_LIMIT = 10, FEED_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const recentFeed = () => feedItems
+    .filter(item => Date.now() - new Date(item.created_at).getTime() < FEED_WINDOW_MS)
+    .slice(0, FEED_LIMIT);
+
   function renderFeed() {
     const box = $("rareFeed");
-    if (!feedItems.length) {
-      box.replaceChildren(make("p", "No Legendary+ drops yet. Be the first!"));
+    const recent = recentFeed();
+    if (!recent.length) {
+      box.replaceChildren(make("p", "No Legendary+ drops in the last 24 hours. Be the first!"));
       return;
     }
-    box.replaceChildren(...feedItems.map(item => {
+    box.replaceChildren(...recent.map(item => {
       const r = rarities[item.rarity_index] || rarities[4];
       const row = make("div", undefined, "feed-row");
       row.style.setProperty("--tier", r[3]);
@@ -520,11 +529,13 @@
 
   async function loadFeed() {
     if (!sb || !ready()) return;
+    const since = new Date(Date.now() - FEED_WINDOW_MS).toISOString();
     const { data } = await sb
       .from("rare_drops")
       .select("username, rarity_index, created_at")
+      .gte("created_at", since)
       .order("created_at", { ascending: false })
-      .limit(25);
+      .limit(FEED_LIMIT);
     if (data) { feedItems = data; renderFeed(); }
   }
 
@@ -539,7 +550,7 @@
         const drop = payload.new;
         if (!drop) return;
         feedItems.unshift(drop);
-        if (feedItems.length > 25) feedItems.pop();
+        if (feedItems.length > FEED_LIMIT) feedItems.length = FEED_LIMIT;
         renderFeed();
         const r = rarities[drop.rarity_index] || rarities[4];
         if (s.settings.globalToasts && drop.username.toLowerCase() !== username.toLowerCase()) {
@@ -624,32 +635,120 @@
     ]);
   }
 
+  function meter(label, valueText, ratio, color) {
+    const box = make("div", undefined, "meter");
+    const top = make("div", undefined, "barTop");
+    top.append(make("span", label), make("small", valueText));
+    const bar = make("div", undefined, "bar"), fill = make("i");
+    fill.style.width = (Math.max(0, Math.min(1, ratio)) * 100) + "%";
+    fill.style.background = color;
+    bar.append(fill); box.append(top, bar); return box;
+  }
+
   function renderStats() {
     const total = s.manual + s.automatic;
     const best = s.collection.map(Boolean).lastIndexOf(true);
+    const foundCount = s.collection.filter(Boolean).length;
+    const w = weights(), wSum = sum(w);
+
+    $("statRolls").textContent = num(total);
+    $("statEarned").textContent = cash(s.earned);
+    $("statAvg").textContent = cash(total ? +(s.earned / total).toFixed(2) : 0);
+    $("statBest").textContent = best < 0 ? "—" : rarities[best][0];
+    $("statBest").style.color = best < 0 ? "" : rarities[best][3];
+    $("statBestCard").style.setProperty("--tier", best < 0 ? "transparent" : rarities[best][3]);
+    $("statProgressLabel").textContent = foundCount + " / 10";
+    $("statProgressFill").style.width = (foundCount * 10) + "%";
+
     rows($("numbers"), [
-      ["Username", username ? "@" + username : "—"],
-      ["Total rolls", num(total)],
       ["Manual / auto", num(s.manual) + " / " + num(s.automatic)],
-      ["Best rarity", best < 0 ? "None yet" : rarities[best][0]],
-      ["Lifetime money", cash(s.earned)],
       ["Wallet / spent", cash(s.coins) + " / " + cash(s.spent)],
-      ["Average per roll", cash(total ? +(s.earned / total).toFixed(2) : 0)],
-      ["Base / current luck", times(baseLuck()) + " / " + times(luck())],
-      ["Auto speed", cps() + " rolls/sec"],
-      ["Focus attempts", num(s.attempts)],
-      ["Focus hits / perfects", num(s.focusHits) + " / " + num(s.perfects)],
-      ["Hit / perfect rate", percent(s.attempts ? s.focusHits / s.attempts : 0) + " / " + percent(s.attempts ? s.perfects / s.attempts : 0)]
+      ["Luck (base / now)", times(baseLuck()) + " / " + times(luck())],
+      ["Auto speed", cps() + "/s"]
     ]);
-    $("bars").replaceChildren(...rarities.map((r, i) => {
-      const n = s.collection[i], p = total ? n / total : 0;
-      const box = make("div"), top = make("div", undefined, "barTop");
-      const bar = make("div", undefined, "bar"), fill = make("i");
-      top.append(make("span", n ? r[0] : "???"), make("small", num(n) + " · " + percent(p)));
-      fill.style.width = (100 * p) + "%"; fill.style.background = r[3];
-      bar.append(fill); box.append(top, bar); return box;
+
+    const hitRate = s.attempts ? s.focusHits / s.attempts : 0;
+    const perfectOfHits = s.focusHits ? s.perfects / s.focusHits : 0;
+    $("focusAttemptsTag").textContent = num(s.attempts);
+    $("focusMeters").replaceChildren(
+      meter("Hit", percent(hitRate), hitRate, "#78e8be"),
+      meter("Perfect", percent(perfectOfHits), perfectOfHits, "#ffd48a"),
+      meter("Boosted ready", num(s.charges), s.charges ? 1 : 0, "#b5a1ff")
+    );
+
+    // Money stack
+    $("moneyTotalTag").textContent = cash(s.earned);
+    const stack = $("moneyStack"), legend = $("moneyLegend");
+    if (!s.earned) {
+      stack.replaceChildren(make("div", "—", "money-empty"));
+      stack.setAttribute("aria-label", "No earnings yet");
+      legend.replaceChildren();
+    } else {
+      const segs = rarities.map((r, i) => ({ r, i, n: s.collection[i], amt: s.collection[i] * r[2] })).filter(x => x.amt > 0);
+      stack.setAttribute("aria-label", segs.map(x => x.r[0] + " " + cash(x.amt)).join(", "));
+      stack.replaceChildren(...segs.map(x => {
+        const seg = make("div", undefined, "money-seg");
+        seg.style.width = (x.amt / s.earned * 100) + "%";
+        seg.style.background = x.r[3];
+        seg.title = x.r[0] + " · " + cash(x.amt) + " (" + percent(x.amt / s.earned) + ")";
+        return seg;
+      }));
+      legend.replaceChildren(...segs.map(x => {
+        const row = make("div", undefined, "money-row");
+        const dot = make("i"); dot.style.background = x.r[3];
+        row.append(dot, make("span", x.r[0] + " ×" + num(x.n)), make("strong", cash(x.amt) + " · " + percent(x.amt / s.earned)));
+        return row;
+      }));
+    }
+
+    document.querySelectorAll("[data-stat-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.statView === statView)));
+    $("statSort").title = statSort === "rarity" ? "Rarity order" : "Most pulled";
+
+    const maxCount = Math.max(1, ...s.collection);
+    const order = rarities.map((r, i) => i);
+    if (statSort === "count") order.sort((a, b) => s.collection[b] - s.collection[a]);
+    $("bars").replaceChildren(...order.map(i => {
+      const r = rarities[i], n = s.collection[i], pShare = total ? n / total : 0;
+      const pOdds = w[i] / wSum, exp = total ? total * pOdds : 0;
+      const box = make("div", undefined, "stat-bar-row" + (n ? "" : " undiscovered"));
+      const top = make("div", undefined, "barTop");
+      const name = make("span", n ? r[0] : "???");
+      name.style.color = n ? r[3] : "";
+      const right = make("small", num(n) + " · " + percent(pShare));
+      top.append(name, right);
+      const bar = make("div", undefined, "bar stat-bar"), fill = make("i");
+      const pct = statView === "share" ? pShare * 100 : (n / maxCount * 100);
+      fill.style.width = pct + "%"; fill.style.background = r[3]; fill.style.minWidth = n ? "2px" : "0";
+      bar.append(fill);
+      if (statView === "share" && total) {
+        const tick = make("i", undefined, "exp-tick");
+        tick.style.left = (pOdds * 100) + "%";
+        tick.title = "~" + num(Math.round(exp)) + " expected";
+        bar.append(tick);
+      }
+      box.append(top, bar); return box;
     }));
   }
+  document.querySelectorAll("[data-stat-view]").forEach(b => {
+    b.onclick = () => { statView = b.dataset.statView; renderStats(); };
+  });
+  $("statSort").onclick = () => { statSort = statSort === "rarity" ? "count" : "rarity"; renderStats(); };
+  $("copyStats").onclick = async () => {
+    const total = s.manual + s.automatic;
+    const best = s.collection.map(Boolean).lastIndexOf(true);
+    const text = [
+      "RNG Roller stats" + (username ? " · @" + username : ""),
+      "Rolls: " + num(total) + " (" + num(s.manual) + " manual / " + num(s.automatic) + " auto)",
+      "Best rarity: " + (best < 0 ? "None yet" : rarities[best][0]),
+      "Lifetime earned: " + cash(s.earned) + " · Wallet: " + cash(s.coins) + " · Spent: " + cash(s.spent),
+      "Average per roll: " + cash(total ? +(s.earned / total).toFixed(2) : 0),
+      "Luck: " + times(luck()) + " · Auto speed: " + cps() + "/s",
+      "Focus: " + num(s.focusHits) + " hits / " + num(s.attempts) + " attempts · " + num(s.perfects) + " perfects",
+      "Collection: " + s.collection.map((n, i) => rarities[i][0] + " ×" + num(n)).join(", ")
+    ].join("\n");
+    try { await navigator.clipboard.writeText(text); notice("Statistics summary copied to clipboard."); }
+    catch { notice("Clipboard unavailable in this browser."); }
+  };
 
   function focusButton() {
     const b = $("focus"), left = Math.max(0, cooldown - performance.now());

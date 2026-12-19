@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>RNG Roller — 0.5 Beta</title>
+  <title>RNG Roller — 0.55 Beta</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="script.js"></script>
@@ -14,7 +14,7 @@
       <h1 class="game-title">RNG <span>Roller</span></h1>
       <div class="mast-right">
         <button id="accountPill" class="pill" type="button">Sign in</button>
-        <span class="tag">0.5 Beta</span>
+        <span class="tag">0.55 Beta</span>
       </div>
     </header>
 
@@ -129,7 +129,7 @@
           <article>
             <header>
               <h2>Live Rare-Drop Feed</h2>
-              <span class="tag live-tag">Live · Legendary+</span>
+              <span class="tag live-tag">Live · last 24h</span>
             </header>
             <p>Real-time Legendary and higher pulls across all players.</p>
             <div id="rareFeed" class="feed"></div>
@@ -139,13 +139,62 @@
     </section>
 
     <section id="stats" class="page" tabindex="-1" hidden>
-      <article><h2>Statistics</h2><dl id="numbers"></dl></article>
-      <article><h2>Rarity breakdown</h2><div id="bars"></div></article>
+      <div class="stat-hero" aria-label="Key totals">
+        <div class="stat-card"><small>Rolls</small><strong id="statRolls">0</strong></div>
+        <div class="stat-card"><small>Earned</small><strong id="statEarned">$0</strong></div>
+        <div class="stat-card"><small>Avg / roll</small><strong id="statAvg">$0</strong></div>
+        <div class="stat-card" id="statBestCard"><small>Best drop</small><strong id="statBest">—</strong></div>
+      </div>
+
+      <div class="stats-progress">
+        <strong id="statProgressLabel">0 / 10</strong>
+        <div class="stat-progress-track"><i id="statProgressFill"></i></div>
+      </div>
+
+      <div class="layout stats-layout">
+        <article>
+          <header><h2>Details</h2><button id="copyStats" class="mini" type="button">Copy</button></header>
+          <dl id="numbers"></dl>
+        </article>
+
+        <article>
+          <header><h2>Focus</h2><span id="focusAttemptsTag" class="tag">0</span></header>
+          <div id="focusMeters"></div>
+        </article>
+
+        <article>
+          <header><h2>Earnings by rarity</h2><span id="moneyTotalTag" class="tag">$0</span></header>
+          <div id="moneyStack" class="money-stack" role="img" aria-label="Lifetime earnings by rarity"></div>
+          <div id="moneyLegend" class="money-legend"></div>
+        </article>
+      </div>
+
+      <article>
+        <header>
+          <h2>Rarities</h2>
+          <div class="stats-controls">
+            <div class="seg stat-seg" role="group" aria-label="Breakdown view">
+              <button class="segBtn" data-stat-view="share" type="button" aria-pressed="true">Share</button>
+              <button class="segBtn" data-stat-view="count" type="button" aria-pressed="false">Count</button>
+            </div>
+            <button id="statSort" class="mini" type="button">Order</button>
+          </div>
+        </header>
+        <div id="bars"></div>
+      </article>
     </section>
 
     <section id="log" class="page" tabindex="-1" hidden>
       <article>
         <h2>Changelog</h2>
+
+        <h3>0.55 Beta · Statistics revamp &amp; fixes</h3>
+        <ul>
+          <li>Statistics tab revamped: headline cards (rolls, earned, average per roll, best drop), a collection progress bar, a Details panel, Focus meters, an earnings-by-rarity stacked bar, and a Rarities breakdown with Share/Count views, sorting, and expected-share markers.</li>
+          <li>Streamlined the Statistics tab by removing explanatory text and duplicate rows so the numbers are quicker to scan.</li>
+          <li>Fixed the login pop-up showing “Taken” when logging in — username availability is now only checked when signing up.</li>
+          <li>Live Rare-Drop Feed now shows only the 10 most recent drops from the last 24 hours instead of the full history.</li>
+        </ul>
 
         <h3>0.5 Beta · Go Global</h3>
         <ul>

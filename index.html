@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>RNG Roller — 0.55 Beta</title>
-  <link rel="stylesheet" href="style.css">
+  <title>RNG Roller — 0.6 Beta</title>
+  <link rel="stylesheet" href="style.css?v=0.6">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="script.js"></script>
+  <script defer src="script.js?v=0.6"></script>
 </head>
 <body>
   <main>
@@ -14,7 +14,7 @@
       <h1 class="game-title">RNG <span>Roller</span></h1>
       <div class="mast-right">
         <button id="accountPill" class="pill" type="button">Sign in</button>
-        <span class="tag">0.55 Beta</span>
+        <span class="tag">0.6 Beta</span>
       </div>
     </header>
 
@@ -188,10 +188,18 @@
       <article>
         <h2>Changelog</h2>
 
+        <h3>0.6 Beta · Loss mechanics</h3>
+        <ul>
+          <li>Rolls now cost money. The fee starts after your first 25 free rolls and rises with your upgrades, best rarity, lifetime earnings, and total rolls — capped at 35% of your average payout so it never cancels your income.</li>
+          <li>Added a cycling roll animation for manual and auto rolls alike: rarities flicker at a steady rate, gradually slow to a stop on your result, and hold it for 1 second.</li>
+          <li>Focus-boosted rolls are free, and you’re never soft-locked: if your wallet reaches $0, rolls stay free until you earn again.</li>
+          <li>Starting Focus now costs a fee (max 25% of your wallet). A hit refunds it, a perfect refunds it and pays it back again as a bonus, and a miss loses it.</li>
+          <li>All fee totals are tracked in Statistics (roll fees paid, net Focus fees).</li>
+        </ul>
+
         <h3>0.55 Beta · Statistics revamp &amp; fixes</h3>
         <ul>
           <li>Statistics tab revamped: headline cards (rolls, earned, average per roll, best drop), a collection progress bar, a Details panel, Focus meters, an earnings-by-rarity stacked bar, and a Rarities breakdown with Share/Count views, sorting, and expected-share markers.</li>
-          <li>Streamlined the Statistics tab by removing explanatory text and duplicate rows so the numbers are quicker to scan.</li>
           <li>Fixed the login pop-up showing “Taken” when logging in — username availability is now only checked when signing up.</li>
           <li>Live Rare-Drop Feed now shows only the 10 most recent drops from the last 24 hours instead of the full history.</li>
         </ul>
@@ -292,42 +300,20 @@
           <button id="modeLogin" class="segBtn" type="button" aria-pressed="true">Log in</button>
           <button id="modeSignup" class="segBtn" type="button" aria-pressed="false">Sign up</button>
         </div>
-
-        <div id="usernameField" class="field">
-          <input id="cloudUser" type="text" placeholder="Username (3–20 chars)" autocomplete="username" maxlength="20">
-          <small id="userCheck" class="check"></small>
-        </div>
-
-        <input id="cloudPass" type="password" placeholder="Password (6+ chars)" autocomplete="current-password">
+        <label><input id="cloudUser" type="text" placeholder="Username (3–20 chars)" autocomplete="username"></label>
+        <label><input id="cloudPass" type="password" placeholder="Password (6+ chars)" autocomplete="current-password"></label>
+        <label id="userCheck"><small>Username availability appears here while signing up.</small></label>
         <button id="cloudSubmit" class="primary" type="button">Log in</button>
-      </div>
-
-      <div id="cloudClaim" class="cloud-form" hidden>
-        <div class="field">
-          <input id="claimUser" type="text" placeholder="Choose username (3–20 chars)" maxlength="20">
-          <small id="claimCheck" class="check"></small>
-        </div>
-        <button id="claimSubmit" class="primary" type="button">Save username</button>
-      </div>
-
-      <div id="cloudConnected" hidden>
-        <dl id="cloudInfo"></dl>
-        <div class="controls" style="margin-top: 14px;">
-          <button id="cloudSync" class="primary" type="button">Sync now</button>
-          <button id="cloudLogout" type="button">Sign out</button>
-        </div>
+        <button id="cloudLogout" class="mini" type="button" hidden>Log out</button>
       </div>
     </div>
   </dialog>
 
-  <div id="liveToast" class="toast" role="status" aria-live="polite" hidden></div>
-
-  <dialog id="cinema" aria-labelledby="filmName" aria-describedby="filmReward">
-    <div class="scene">
-      <div class="ring" aria-hidden="true"></div>
-      <small id="filmTier"></small>
-      <h2 id="filmName"></h2>
-      <p id="filmReward"></p>
+  <dialog id="cinema" class="cinema" aria-labelledby="filmName">
+    <div class="film-card">
+      <small id="filmTier">Tier 1 of 10</small>
+      <strong id="filmName">Legendary</strong>
+      <span id="filmReward">+$0</span>
     </div>
   </dialog>
 </body>

@@ -10,6 +10,7 @@
   const AUTO_COST = 350;
   const CINEMATIC_MIN = 4;
   const FOCUS_WIDTH = 0.10;
+  const FREE_ROLLS = 25;
   const USER_RE = /^[A-Za-z0-9_]{3,20}$/;
   const toAuthEmail = name => name.trim().toLowerCase() + "@rngroller.local";
 
@@ -40,7 +41,7 @@
   const keys = Object.keys(shop);
   const boolPrefs = ["rollAnimation", "reducedMotion", "confirmReset", "pauseOutsideGame", "sfxEnabled", "globalToasts"];
   const tabs = Array.from(document.querySelectorAll("nav [data-page]"));
-  const deviceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
   const focusHelp = "Stop the needle in green. Aim for the pale center for a perfect hit.";
 
   const int = v => Number.isSafeInteger(v) && v >= 0;
@@ -55,8 +56,9 @@
 
   function fresh() {
     return {
-      version: 7,
+      version: 8,
       coins: 0, earned: 0, spent: 0, manual: 0, automatic: 0,
+      rollFees: 0, focusFees: 0, focusRefunds: 0, focusBonuses: 0,
       attempts: 0, focusHits: 0, perfects: 0,
       charges: 0, multiplier: 1, focusReady: 0, autoOwned: false,
       settings: {
@@ -70,9 +72,14 @@
   }
 
   function valid(data) {
-    if (!data || data.version !== 7 || !data.settings || !data.levels) return false;
+    if (!data || ![7, 8].includes(data.version) || !data.settings || !data.levels) return false;
     const counts = ["coins","earned","spent","manual","automatic","attempts","focusHits","perfects","charges","focusReady"];
     if (!counts.every(k => int(data[k]))) return false;
+    if (data.version === 8) {
+      const fees = ["rollFees","focusFees","focusRefunds","focusBonuses"];
+      if (!fees.every(k => int(data[k]))) return false;
+      if (data.focusRefunds > data.focusFees || data.focusBonuses > data.focusRefunds) return false;
+    }
     if (typeof data.autoOwned !== "boolean") return false;
     if (!boolPrefs.every(k => typeof data.settings[k] === "boolean")) return false;
     if (!int(data.settings.sfxVolume) || data.settings.sfxVolume > 100) return false;
@@ -87,7 +94,13 @@
     if (data.focusHits > data.attempts || data.perfects > data.focusHits) return false;
     if (data.charges > 5 + data.levels.reserve) return false;
     if (data.charges ? ![2, 3.5].includes(data.multiplier) : data.multiplier !== 1) return false;
-    return data.earned - data.spent === data.coins;
+    // Focus bonuses are cash paid out on top of roll earnings, so they settle the ledger.
+    return data.earned - data.spent + (data.focusBonuses || 0) === data.coins;
+  }
+
+  function migrateSave(data) {
+    if (!data || data.version === 8) return data;
+    return { ...data, version: 8, rollFees: 0, focusFees: 0, focusRefunds: 0, focusBonuses: 0 };
   }
 
   // ---------- Web Audio SFX ----------
@@ -139,6 +152,7 @@
   let s = fresh();
   let page = "game", auto = false, stopped = false;
   let selected = null, challenge = null, film = null, pulse = null;
+  let cycling = false, cycleToken = 0;
   let credit = 0, last = performance.now(), lastNeedle = last, paint = 0, cooldown = 0;
 
   // Cloud & Global state
@@ -155,16 +169,36 @@
   const baseLuck = () => 1 + .1 * s.levels.luck;
   const luck = () => baseLuck() * s.multiplier;
   const weights = () => rarities.map((r, i) => r[1] * (i ? luck() : 1));
-  const still = () => s.settings.reducedMotion || deviceMotion.matches;
+  const still = () => s.settings.reducedMotion;
   const moving = () => s.settings.rollAnimation && !still();
   const ready = () => Boolean(cloudUser && username);
-  const locked = () => document.hidden || !!film || !ready() || $("cloudModal").open;
+  const locked = () => document.hidden || !!film || !!cycling || !ready() || $("cloudModal").open;
   const playable = () => !locked() && page === "game";
   const autoActive = () => auto && !locked() && !challenge && (!s.settings.pauseOutsideGame || page === "game");
 
   function resetClock() { credit = 0; last = performance.now(); }
   const owned = () => sum(keys.map(k => s.levels[k]));
   const stageAt = n => stages.reduce((ix, st, i) => n >= st[0] ? i : ix, 0);
+  const totalRolls = () => s.manual + s.automatic;
+  const bestTier = () => s.collection.map(Boolean).lastIndexOf(true);
+  const expectedPayout = () => {
+    const w = rarities.map((r, i) => r[1] * (i ? baseLuck() : 1));
+    return sum(w.map((x, i) => x * rarities[i][2])) / sum(w);
+  };
+  // 0.6 loss mechanics: progressive roll fee + paid Focus activation.
+  // Fees settle through `spent`; only Perfect bonuses create new cash (focusBonuses).
+  function rollFee() {
+    if (s.charges > 0 || totalRolls() < FREE_ROLLS || s.coins <= 0) return 0;
+    const progress = Math.min(4, owned() / 12) + Math.max(0, bestTier()) * 0.35 + Math.min(1.5, s.earned / 1e6) + Math.min(1.5, totalRolls() / 5000);
+    const raw = 1 + progress * progress * 3;
+    const cap = Math.max(1, Math.floor(expectedPayout() * 0.35));
+    return Math.max(1, Math.min(Math.floor(raw), cap, s.coins));
+  }
+  function focusFee() {
+    if (s.coins <= 0) return 0;
+    const raw = 10 + owned() * 4 + Math.max(0, bestTier()) * 15;
+    return Math.min(raw, Math.max(1, Math.floor(s.coins * 0.25)));
+  }
   const price = k => (shop[k][1] + shop[k][2] * s.levels[k]) * stages[stageAt(owned())][1];
 
   function luckCost(count) {
@@ -378,6 +412,8 @@
     auto = false; stopped = false; challenge = null; selected = null; cooldown = 0;
     resetClock();
     if (pulse) pulse.cancel();
+    cycling = false; cycleToken++;
+    $("rarity").classList.remove("cycling");
     $("card").style.removeProperty("--drop-tone");
     $("rarity").textContent = "Ready?";
     $("rarity").style.color = "";
@@ -385,6 +421,7 @@
     $("reward").textContent = "Roll to discover your first rarity.";
     $("focusMsg").textContent = focusHelp;
     $("zone").style.width = $("perfect").style.width = $("needle").style.left = "0%";
+    document.querySelector(".track").classList.add("challenge-on");
     render();
   }
 
@@ -407,7 +444,7 @@
 
       if (data?.username) {
         username = data.username;
-        if (valid(data.save_data)) s = data.save_data;
+        if (valid(data.save_data)) s = migrateSave(data.save_data);
         else s = fresh();
         auto = false; stopped = false; challenge = null; selected = null;
         cooldown = performance.now() + Math.min(12000, Math.max(0, s.focusReady - Date.now()));
@@ -663,6 +700,8 @@
     rows($("numbers"), [
       ["Manual / auto", num(s.manual) + " / " + num(s.automatic)],
       ["Wallet / spent", cash(s.coins) + " / " + cash(s.spent)],
+      ["Roll fees paid", cash(s.rollFees || 0)],
+      ["Focus fees (net)", cash(Math.max(0, (s.focusFees || 0) - (s.focusRefunds || 0) - (s.focusBonuses || 0)))],
       ["Luck (base / now)", times(baseLuck()) + " / " + times(luck())],
       ["Auto speed", cps() + "/s"]
     ]);
@@ -690,6 +729,7 @@
         const seg = make("div", undefined, "money-seg");
         seg.style.width = (x.amt / s.earned * 100) + "%";
         seg.style.background = x.r[3];
+        seg.style.transition = "width .6s cubic-bezier(.22,.8,.36,1)";
         seg.title = x.r[0] + " · " + cash(x.amt) + " (" + percent(x.amt / s.earned) + ")";
         return seg;
       }));
@@ -740,7 +780,7 @@
       "RNG Roller stats" + (username ? " · @" + username : ""),
       "Rolls: " + num(total) + " (" + num(s.manual) + " manual / " + num(s.automatic) + " auto)",
       "Best rarity: " + (best < 0 ? "None yet" : rarities[best][0]),
-      "Lifetime earned: " + cash(s.earned) + " · Wallet: " + cash(s.coins) + " · Spent: " + cash(s.spent),
+      "Lifetime earned: " + cash(s.earned) + " · Wallet: " + cash(s.coins) + " · Spent: " + cash(s.spent) + " (roll fees " + cash(s.rollFees || 0) + ", Focus net " + cash(Math.max(0, (s.focusFees || 0) - (s.focusRefunds || 0) - (s.focusBonuses || 0))) + ")",
       "Average per roll: " + cash(total ? +(s.earned / total).toFixed(2) : 0),
       "Luck: " + times(luck()) + " · Auto speed: " + cps() + "/s",
       "Focus: " + num(s.focusHits) + " hits / " + num(s.attempts) + " attempts · " + num(s.perfects) + " perfects",
@@ -751,26 +791,34 @@
   };
 
   function focusButton() {
-    const b = $("focus"), left = Math.max(0, cooldown - performance.now());
-    b.disabled = !playable() || (!challenge && (s.charges > 0 || left > 0));
+    const b = $("focus"), left = Math.max(0, cooldown - performance.now()), fee = focusFee();
+    b.disabled = !playable() || (!challenge && (s.charges > 0 || left > 0 || (fee > 0 && s.coins < fee)));
     b.textContent = challenge ? "Stop needle" : s.charges ? s.charges + " boosted rolls left" :
-      left ? "Ready in " + Math.ceil(left / 1000) + "s" : "Start focus";
+      left ? "Ready in " + Math.ceil(left / 1000) + "s" : fee ? "Start focus · " + cash(fee) : "Start focus";
   }
 
   function render() {
     document.documentElement.classList.toggle("still", still());
-    $("money").textContent = cash(s.coins);
+    animateMoney(s.coins);
     $("luck").textContent = times(luck());
     $("boost").textContent = s.charges ? times(s.multiplier) + " · " + s.charges + " left" : "Inactive";
     $("mode").textContent = film ? "Revealing" : auto ? (autoActive() ? "Auto" : "Auto paused") : stopped ? "Auto stopped" : "Manual";
 
-    $("roll").disabled = !playable() || auto || !!challenge;
-    $("auto").disabled = !playable() || !!challenge || (!s.autoOwned && s.coins < AUTO_COST);
+    const feeNow = rollFee();
+    $("roll").disabled = !playable() || auto || !!challenge || cycling;
+    $("roll").textContent = s.charges ? "Roll · free (" + s.charges + " boosted)" : feeNow ? "Roll · " + cash(feeNow) : totalRolls() < FREE_ROLLS ? "Roll · free" : "Roll";
+    // Off is always available mid-cycle/film (no split-second race to click it);
+    // turning on/unlocking still needs the game playable.
+    $("auto").disabled = !auto && (!playable() || !!challenge || (!s.autoOwned && s.coins < AUTO_COST));
     $("auto").textContent = s.autoOwned ? "Auto: " + (auto ? "On" : "Off") : "Unlock auto · " + cash(AUTO_COST);
     $("auto").setAttribute("aria-pressed", String(auto));
-    $("autoInfo").textContent = cps() + " rolls/sec · Full payout · No manual cooldown";
+    $("autoInfo").textContent = s.charges
+      ? cps() + " rolls/sec · Boosted rolls are free"
+      : feeNow ? cps() + " rolls/sec · Roll fee " + cash(feeNow) + " · Focus rolls free"
+      : totalRolls() < FREE_ROLLS ? cps() + " rolls/sec · Free rolls left: " + (FREE_ROLLS - totalRolls()) + "/25"
+      : cps() + " rolls/sec · Broke? Rolls are free until you earn again";
 
-    $("focusTerms").textContent = "Hit: 2× luck · Perfect: 3.5× · " + charges() + " boosted rolls";
+    $("focusTerms").textContent = "Hit refunds fee · Perfect refunds + pays fee · " + charges() + " boosted rolls";
     $("focusTime").textContent = recovery() / 1000 + "s cooldown";
     focusButton();
 
@@ -809,9 +857,115 @@
     pulse = null;
     if (!moving() || page !== "game" || typeof name.animate !== "function") return;
     pulse = name.animate([
-      { transform: isAuto ? "translateY(1px)" : "translateY(3px) scale(.98)", textShadow: `0 0 ${isAuto ? 6 : 12}px ${color}88` },
+      { transform: isAuto ? "translateY(1px) scale(.99)" : "translateY(4px) scale(.96)", textShadow: `0 0 ${isAuto ? 6 : 14}px ${color}aa`, filter: "blur(1px)" },
+      { transform: "translateY(-2px) scale(1.06)", textShadow: `0 0 22px ${color}cc`, filter: "blur(0)" },
       { transform: "translateY(0) scale(1)", textShadow: `0 0 0px ${color}00` }
-    ], { duration: isAuto ? Math.min(160, 900 / cps()) : 300, easing: "ease-out" });
+    ], { duration: isAuto ? Math.min(180, 900 / cps()) : 420, easing: "cubic-bezier(.22,.8,.36,1)" });
+  }
+
+  function playRollFx(i, reward, isAuto) {
+    if (!moving()) return;
+    const card = $("card");
+    card.classList.remove("rolling", "rare-glow");
+    void card.offsetWidth;
+    card.classList.add(i >= 2 ? "rare-glow" : "rolling");
+    if (i >= 2) card.classList.add("rolling");
+    setTimeout(() => card.classList.remove("rolling", "rare-glow"), 1200);
+    if (isAuto) return; // avoid spam at high auto speeds
+    const el = make("span", "+" + cash(reward), "float-reward");
+    el.style.color = rarities[i][3];
+    card.append(el);
+    setTimeout(() => el.remove(), 1050);
+    if (i >= 2) {
+      const n = 10 + i * 2;
+      for (let k = 0; k < n; k++) {
+        const sp = make("i", undefined, "spark");
+        const ang = (k / n) * Math.PI * 2 + Math.random() * .5, dist = 46 + Math.random() * 70;
+        sp.style.background = rarities[i][3];
+        sp.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+        sp.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+        card.append(sp);
+        setTimeout(() => sp.remove(), 800);
+      }
+    }
+  }
+
+  let moneyShown = null, moneyAnim = null;
+  function animateMoney(to) {
+    const el = $("money");
+    if (!moving() || moneyShown === null || moneyShown > to) { moneyShown = to; el.textContent = cash(to); return; }
+    if (moneyAnim) moneyAnim.cancel();
+    const from = moneyShown, start = performance.now(), dur = Math.min(650, 180 + (to - from) / 40);
+    moneyAnim = el.animate([{ transform: "scale(1.14)" }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(.34,1.4,.64,1)" });
+    const tick = now => {
+      const p = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - p, 3);
+      moneyShown = Math.round(from + (to - from) * e);
+      el.textContent = cash(moneyShown);
+      if (p < 1 && moneyShown < to) requestAnimationFrame(tick);
+      else { moneyShown = to; el.textContent = cash(to); }
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- Cycling roll animation (manual + auto, non-cinematic rolls) ----------
+  // Identical for both modes: 950ms fixed-rate cycle that gradually slows to
+  // a stop on the result, then a 1s hold. Cycles block further rolls (via
+  // `locked()`), so auto waits for each reveal; the Auto button stays
+  // clickable mid-cycle so it can always be switched off.
+  function playCycle(resultIdx, done, isAuto) {
+    const name = $("rarity");
+    const w = weights(), totalW = sum(w);
+    const pick = () => {
+      let p = random() * totalW, k = 0;
+      while (k < w.length - 1 && (p -= w[k]) >= 0) k++;
+      return k;
+    };
+    const token = ++cycleToken;
+    cycling = true;
+    name.classList.add("cycling");
+    $("reward").textContent = "Rolling…";
+    render();
+    const HOLD_MS = 1000, DURATION = 950;
+    const STEP_MS = 60, SLOW_START = Math.round(DURATION * 0.63);
+    // Fixed-length switches until the final stretch, then each gap grows
+    // gradually so it eases to a stop on the result. The result appears on
+    // the very last switch, so it never freezes early.
+    const switchTimes = [];
+    for (let t = STEP_MS; t < SLOW_START; t += STEP_MS) switchTimes.push(t);
+    for (let t = SLOW_START; t < DURATION;) {
+      const p = (t - SLOW_START) / (DURATION - SLOW_START);
+      t = Math.min(DURATION, t + STEP_MS + 180 * (STEP_MS / 60) * p * p);
+      switchTimes.push(t);
+    }
+    let lastTier = -1, nextSwitch = 0;
+    const start = performance.now();
+    const step = now => {
+      if (token !== cycleToken) return; // superseded (e.g. reset)
+      const elapsed = now - start;
+      while (nextSwitch < switchTimes.length && elapsed >= switchTimes[nextSwitch]) {
+        const isLast = nextSwitch === switchTimes.length - 1;
+        nextSwitch++;
+        const tierIdx = isLast ? resultIdx : pick();
+        if (tierIdx !== lastTier) {
+          lastTier = tierIdx;
+          name.textContent = rarities[tierIdx][0];
+          name.style.color = rarities[tierIdx][3];
+          sfx.roll(tierIdx, isAuto);
+        }
+        if (isLast) {
+          // Hold the landed result for 1s so the player can see what they got.
+          setTimeout(() => {
+            if (token !== cycleToken) return;
+            name.classList.remove("cycling");
+            cycling = false;
+            done();
+          }, HOLD_MS);
+          return;
+        }
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   function startFilm(i, stop) {
@@ -848,10 +1002,12 @@
     }
 
     const boosted = s.charges > 0;
+    const fee = boosted ? 0 : rollFee();
     s[isAuto ? "automatic" : "manual"]++;
     s.collection[i]++;
     s.coins += reward;
     s.earned += reward;
+    if (fee) { s.coins -= fee; s.spent += fee; s.rollFees = (s.rollFees || 0) + fee; }
     if (boosted && --s.charges === 0) s.multiplier = 1;
 
     const threshold = s.settings.autoStopMinRarity;
@@ -860,15 +1016,30 @@
     $("rarity").textContent = r[0];
     $("rarity").style.color = r[3];
     $("card").style.setProperty("--drop-tone", r[3]);
-    $("reward").textContent = "+" + cash(reward) + (boosted ? " · Focus boosted" : "");
+    $("reward").textContent = "+" + cash(reward) + (boosted ? " · Focus boosted · free roll" : fee ? " · roll fee −" + cash(fee) : "");
     $("dropLabel").textContent = stop ? "Auto-stop drop" : "Your drop";
 
     if (i >= CINEMATIC_MIN) {
       startFilm(i, stop);
       postRareDrop(i);
       scheduleSync();
+    } else if (moving() && page === "game" && !document.hidden) {
+      // Manual and auto share the same cycle + hold. Auto-stop takes effect
+      // now so no further auto roll starts before this reveal finishes.
+      if (stop) { auto = false; stopped = true; resetClock(); scheduleSync(); }
+      playCycle(i, () => {
+        $("rarity").textContent = r[0];
+        $("rarity").style.color = r[3];
+        $("reward").textContent = "+" + cash(reward) + (boosted ? " · Focus boosted · free roll" : fee ? " · roll fee −" + cash(fee) : "");
+        $("dropLabel").textContent = stop ? "Auto-stop drop" : "Your drop";
+        sfx.roll(i, isAuto);
+        playRollFx(i, reward, isAuto);
+        rollPulse(r[3], isAuto);
+        render();
+      }, isAuto);
     } else {
       sfx.roll(i, isAuto);
+      playRollFx(i, reward, isAuto);
       rollPulse(r[3], isAuto);
       if (stop) { auto = false; stopped = true; resetClock(); scheduleSync(); }
     }
@@ -876,13 +1047,15 @@
 
   $("roll").onclick = () => { roll(); render(); };
   $("auto").onclick = () => {
+    // Switching off is always allowed, even mid-cycle or mid-reveal.
+    if (auto) { auto = false; stopped = false; resetClock(); render(); return; }
     if (!playable() || challenge) return;
     if (!s.autoOwned) {
       if (s.coins < AUTO_COST) return;
       s.coins -= AUTO_COST; s.spent += AUTO_COST; s.autoOwned = true;
       sfx.buy(); scheduleSync();
     }
-    auto = !auto; stopped = false; resetClock(); render();
+    auto = true; stopped = false; resetClock(); render();
   };
 
   // ---------- Focus Minigame ----------
@@ -893,7 +1066,10 @@
   function startFocus() {
     const now = performance.now();
     if (!playable() || challenge || s.charges || now < cooldown || s.attempts >= LIMIT) return;
-    const c = challenge = { start: now, duration: 1000 + random() * 260, center: .25 + random() * .5, width: FOCUS_WIDTH, reverse: random() < .5 };
+    const fee = focusFee();
+    if (fee > 0 && s.coins < fee) { $("focusMsg").textContent = "Need " + cash(fee) + " to start Focus."; return; }
+    if (fee) { s.coins -= fee; s.spent += fee; s.focusFees = (s.focusFees || 0) + fee; }
+    const c = challenge = { start: now, duration: 1000 + random() * 260, center: .25 + random() * .5, width: FOCUS_WIDTH, reverse: random() < .5, fee };
     lastNeedle = now; s.attempts++;
     cooldown = now + recovery(); s.focusReady = Date.now() + recovery();
     for (const [id, factor] of [["zone", 1], ["perfect", .2]]) {
@@ -901,7 +1077,7 @@
       $(id).style.width = 100 * c.width * factor + "%";
     }
     $("needle").style.left = 100 * position(c, now) + "%";
-    $("focusMsg").textContent = "Stop inside the green zone.";
+    $("focusMsg").textContent = fee ? "Stop inside the green zone. Fee: " + cash(fee) + " (refunded on hit)." : "Stop inside the green zone.";
     resetClock(); render();
   }
   function finishFocus(forceMiss = false) {
@@ -910,15 +1086,23 @@
     const hit = !forceMiss && now - lastNeedle <= 250 && now - c.start < c.duration && dist <= c.width / 2;
     challenge = null;
     $("needle").style.left = 100 * p + "%";
+    const perfect = hit && dist <= c.width * .1;
+    const track = document.querySelector(".track");
+    track.classList.remove("challenge-on");
+    const flash = hit ? (perfect ? "perfect-flash" : "hit-flash") : "miss-flash";
+    if (moving()) { track.classList.remove("hit-flash", "perfect-flash", "miss-flash"); void track.offsetWidth; track.classList.add(flash); setTimeout(() => track.classList.remove(flash), 750); }
     if (hit) {
-      const perfect = dist <= c.width * .1;
       s.focusHits++; if (perfect) s.perfects++;
       s.multiplier = perfect ? 3.5 : 2; s.charges = charges();
+      if (c.fee) {
+        s.coins += c.fee; s.spent -= c.fee; s.focusRefunds = (s.focusRefunds || 0) + c.fee;
+        if (perfect) { s.coins += c.fee; s.focusBonuses = (s.focusBonuses || 0) + c.fee; }
+      }
       if (perfect) sfx.perfect(); else sfx.hit();
-      $("focusMsg").textContent = (perfect ? "Perfect! " : "Hit! ") + times(s.multiplier) + " luck for " + s.charges + " rolls.";
+      $("focusMsg").textContent = (perfect ? "Perfect! " : "Hit! ") + times(s.multiplier) + " luck for " + s.charges + " rolls." + (c.fee ? (perfect ? " Fee refunded +" + cash(c.fee) + " bonus." : " Fee refunded.") : "");
     } else {
       sfx.miss();
-      $("focusMsg").textContent = "Miss. No charges spent.";
+      $("focusMsg").textContent = "Miss." + (c.fee ? " Fee lost: " + cash(c.fee) + "." : " No charges spent.");
     }
     resetClock(); scheduleSync(); render();
   }
@@ -1082,6 +1266,8 @@
         if (now - lastNeedle > 250 || now - challenge.start >= challenge.duration) finishFocus(true);
         else { $("needle").style.left = 100 * position(challenge, now) + "%"; lastNeedle = now; }
       } else if (autoActive()) {
+        // Auto waits out each cycle + 1s hold (locked() blocks autoActive),
+        // so every auto roll gets the same reveal as a manual roll.
         credit += Math.min(elapsed, 250) * cps() / 1000;
         let rolled = false;
         while (credit >= 1 && autoActive()) { credit -= 1; roll(true); rolled = true; }

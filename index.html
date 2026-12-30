@@ -197,60 +197,107 @@
           <li>Settings toggles no longer desync while the sign-in pop-up is open.</li>
         </ul>
 
-        <h3>0.6 Beta · Loss mechanics</h3>
+        <h3>0.6 Beta · Loss mechanics <small>(BIGUpdate2)</small></h3>
         <ul>
-          <li>Rolls now cost money. The fee starts after your first 25 free rolls and rises with your upgrades, best rarity, lifetime earnings, and total rolls — capped at 35% of your average payout so it never cancels your income.</li>
-          <li>Added a cycling roll animation for manual and auto rolls alike: rarities flicker at a steady rate, gradually slow to a stop on your result, and hold it for 1 second.</li>
-          <li>Focus-boosted rolls are free, and you’re never soft-locked: if your wallet reaches $0, rolls stay free until you earn again.</li>
-          <li>Starting Focus now costs a fee (max 25% of your wallet). A hit refunds it, a perfect refunds it and pays it back again as a bonus, and a miss loses it.</li>
-          <li>All fee totals are tracked in Statistics (roll fees paid, net Focus fees).</li>
-          <li>NEW ANIMATIONS and Improved Animations</li>
+          <li>Pay to roll: a progressive roll fee starts after your first 25 free rolls and rises with your upgrades, best rarity, lifetime earnings, and total rolls — capped at 35% of your average payout so it never cancels your income. Focus-boosted rolls are free, and at $0 wallet rolls stay free until you earn again.</li>
+          <li>Pay to Focus: starting Focus costs a fee (max 25% of your wallet). A hit refunds it, a perfect refunds it and pays it back again as a bonus, and a miss loses it. All fee totals are tracked in Statistics.</li>
+          <li>New cycling roll animation for manual and auto rolls alike: rarities flicker at a steady rate, gradually slow to a stop on your result, and hold it for 1 second. New and improved animations throughout — and you no longer need to turn off Reduce Motion to experience them.</li>
+          <li>We now have a Ko-fi — it'll be linked on the GitHub repo eventually.</li>
         </ul>
 
-        <h3>0.55 Beta · Statistics revamp &amp; fixes</h3>
+        <h3>0.55 Beta · Statistics Revamp and Fixes <small>(Update5)</small></h3>
         <ul>
           <li>Statistics tab revamped: headline cards (rolls, earned, average per roll, best drop), a collection progress bar, a Details panel, Focus meters, an earnings-by-rarity stacked bar, and a Rarities breakdown with Share/Count views, sorting, and expected-share markers.</li>
-          <li>Fixed the login pop-up showing “Taken” when logging in — username availability is now only checked when signing up.</li>
           <li>Live Rare-Drop Feed now shows only the 10 most recent drops from the last 24 hours instead of the full history.</li>
+          <li>Fixed the login bug: the sign-in pop-up said “Taken” when logging in — username availability is now only checked when signing up.</li>
+          <li>Note from the dev: the Discord server is out — linked on the README now.</li>
         </ul>
 
-        <h3>0.5 Beta · Go Global</h3>
+        <h3>0.5 Beta · Go Global <small>(BIGUpdate)</small></h3>
         <ul>
-          <li>Added Global Leaderboard, Live Rare-Drop Feed, and Worldwide Rarity Counter.</li>
-          <li>Added sound effects (SFX) with a toggle and volume slider.</li>
-          <li>Revamped Settings and moved Cloud Saves into a pop-up with mandatory accounts and unique usernames.</li>
-          <li>Removed the Focus Width upgrade (fixed at 10%).</li>
+          <li>New Global tab: Global Leaderboard (rank by Lifetime Money, Best Rarity, or Total Rolls), Live Rare-Drop Feed (real-time Legendary+ pulls, with optional pop-up notifications), and a Worldwide Rarity Counter.</li>
+          <li>Added sound effects (SFX) for rolls, reveals, upgrades, Focus hits/perfects/misses, and tab switches — with a toggle and volume slider.</li>
+          <li>Cloud saves became mandatory: accounts with unique, live-checked usernames are required to play, local browser saves were removed, and auth moved into a dedicated Cloud Save pop-up. Settings were revamped into categorized cards (Cloud Account, Audio &amp; Effects, Automation &amp; Alerts, Danger Zone).</li>
+          <li>Removed the Focus Width upgrade — the Focus zone is fixed at 10%.</li>
+          <li>All previous accounts and saves were wiped for the 0.5 database reset; returning players sign out and create a new account with a username.</li>
         </ul>
 
-        <h3>0.42 Beta</h3>
+        <h3>0.43 Beta · Tweak <small>(SmallUpdate3)</small></h3>
         <ul>
-          <li>Improved liquid glass UI with clearer frosted panels, brighter edges, and deeper ambient lighting.</li>
+          <li>Removed local saves.</li>
+          <li>Updated the Reset progress button (now resets your cloud save).</li>
+        </ul>
+
+        <h3>0.42 Beta · Liquid Glass <small>(SmallUpdate2)</small></h3>
+        <ul>
+          <li>Improved liquid glass UI: clearer frosted panels, brighter glass edges, and deeper ambient lighting.</li>
           <li>Upgraded the roll card, buttons, and active tab pill with a glass lens look.</li>
+          <li>Database out — cloud saves arrived.</li>
         </ul>
 
-        <h3>0.41 Beta</h3>
+        <h3>0.41 Beta · Animations <small>(SmallUpdate1)</small></h3>
         <ul>
-          <li>nav bar scroll animation</li>
-          <li>roll animation</li>
+          <li>Added a nav bar scroll animation.</li>
+          <li>Added a roll animation.</li>
+          <li>Note: if Reduce Motion was on (in-game or on your device), it had to be turned off to experience the animations.</li>
         </ul>
 
-        <h3>0.4 Beta</h3>
+        <h3>0.4 Beta · Difficulty Curve <small>(Update4)</small></h3>
         <ul>
-          <li>Focus Reserve adds boosted rolls. Focus Recovery shortens the cooldown.</li>
-          <li>Auto Speed buys rolls per second. Every auto roll pays full value.</li>
-          <li>Legendary and higher drops get a full-screen reveal.</li>
+          <li>Rebalanced the difficulty curve so progression feels fairer.</li>
+          <li>More Focus upgrades, and auto-roll upgrades faster.</li>
+          <li>Dramatic full-screen reveal animations for good (Legendary+) rarities.</li>
+          <li>Dev note at the time: more animations were wanted — they'd been removed in an earlier build.</li>
         </ul>
 
-        <h3>0.35 Beta · Quality of life</h3>
-        <p>Configurable auto-stop, Buy Max for Luck, hidden collection entries, and expanded settings.</p>
-        <h3>0.3 Beta · Name change</h3>
-        <p>RNG Roller introduced money, ten rarities, full auto payouts, and roll animations.</p>
-        <h3>0.2 Beta · Improving</h3>
-        <p>Focus applies to auto rolls. Luck is uncapped, and Auto Speed replaces Coin Bonus.</p>
-        <h3>0.15 Beta · Convenience</h3>
-        <p>Removed the manual cooldown and introduced Settings.</p>
-        <h3>0.1 Beta · RNG 101</h3>
-        <p>First release: rolls, rarities, upgrades, Focus, collection, and statistics.</p>
+        <h3>0.35 Beta · QOL and Convenience 2 <small>(ConvenienceUpdate2)</small></h3>
+        <ul>
+          <li>Configurable auto-stop on rare drops, with a special reveal celebration.</li>
+          <li>Buy Max button for the Luck upgrade.</li>
+          <li>Undiscovered rarities show as “???” until unlocked.</li>
+          <li>Click any rarity in the Collection to open the detailed info inspector.</li>
+          <li>Settings reorganized into categorized cards.</li>
+        </ul>
+
+        <h3>0.3 Beta · Name Change <small>(Update3)</small></h3>
+        <ul>
+          <li>Renamed the game from RNG Game to RNG Roller.</li>
+          <li>Replaced Coins with Money ($) across all rewards, upgrades, and stats.</li>
+          <li>Removed the 40% auto-roll penalty — auto rolls now pay 100%.</li>
+          <li>Rebalanced Auto Roll: base interval 0.90s (down to 0.30s), costing $1,000.</li>
+          <li>Added a roll reveal animation with an on/off setting.</li>
+          <li>Expanded the Collection to 10 rarities and boosted higher-tier chances.</li>
+          <li>Revamped Statistics with highlight cards, categorized metrics, and rarity distribution bars.</li>
+        </ul>
+
+        <h3>0.2 Beta · Improving <small>(Update2)</small></h3>
+        <ul>
+          <li>Auto roll now applies and consumes Focus boosts.</li>
+          <li>Luck gains 0.1× per upgrade with no level cap.</li>
+          <li>Coins and Luck now appear below navigation.</li>
+          <li>Simplified collection odds.</li>
+          <li>Replaced Coin Bonus with the Auto Speed upgrade.</li>
+          <li>Added On/Off settings buttons, refreshed the design, and separated the project files.</li>
+        </ul>
+
+        <h3>0.15 Beta · Convenience <small>(ConvenienceUpdate1)</small></h3>
+        <ul>
+          <li>Removed the manual roll cooldown.</li>
+          <li>Reduced the auto-roll cost to 250 coins.</li>
+          <li>Simplified upgrade names and removed unnecessary game text.</li>
+          <li>Added Settings to the navigation.</li>
+        </ul>
+
+        <h3>0.1 Beta · RNG 101 <small>(Update1)</small></h3>
+        <ul>
+          <li>First release: instant rarity rolls and coin rewards.</li>
+          <li>Six rarities, from Common to Mythic.</li>
+          <li>Optional Focus challenges awarding five-roll luck boosts; perfect hits give a stronger boost.</li>
+          <li>Auto roll unlocks for 750 coins.</li>
+          <li>Permanent upgrades, live odds, and statistics.</li>
+          <li>Collection below Roll, with Focus and Upgrades beside it.</li>
+          <li>Local saving, cooldowns, and hidden-tab pauses.</li>
+        </ul>
       </article>
     </section>
 

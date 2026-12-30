@@ -327,7 +327,8 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .bar i { display: block; height: 100%; border-radius: 99px; transition: width .45s ease; }
 .bar.stat-bar { overflow: visible; }
 .bar.stat-bar i:not(.exp-tick) { border-radius: 99px; }
-.exp-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.8); border-radius: 2px; }
+/* Tick lives inside the fill now, so it stays clipped to the track edge. */
+.exp-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.8); border-radius: 2px; z-index: 2; pointer-events: none; }
 .stat-bar-row { padding: 6px 0 2px; }
 .stat-bar-row.undiscovered { opacity: .62; }
 .barTop small { font-variant-numeric: tabular-nums; text-align: right; }
@@ -441,6 +442,8 @@ footer { text-align: center; font-size: 12px; padding: 24px; }
 .spark { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; pointer-events: none; z-index: 4; animation: sparkFly .75s cubic-bezier(.22,.8,.36,1) both; }
 @keyframes sparkFly { from { opacity: 1; transform: translate(0,0) scale(1); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.25); } }
 .bar i { position: relative; }
+/* Sheen clipped to the fill itself (overflow hidden) so it can't spill past the bar ends. */
+.bar.stat-bar i:not(.exp-tick) { overflow: hidden; }
 .bar.stat-bar i:not(.exp-tick)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-120%); animation: shimmer 2.6s ease-in-out infinite; }
 @keyframes shimmer { 0%,55% { transform: translateX(-120%); } 85%,100% { transform: translateX(120%); } }
 #cinema.moving .scene small { animation: unveil .5s .15s cubic-bezier(.16,1,.3,1) both; }

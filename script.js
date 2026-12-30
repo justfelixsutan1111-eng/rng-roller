@@ -123,7 +123,7 @@
       osc.frequency.setValueAtTime(freq, t);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -163,7 +163,8 @@
   let globalSort = "earned", worldCounts = Array(10).fill(0), feedItems = [];
   let feedChannel = null, toastTimer = 0, checkTimer = 0, lastCheckSeq = 0;
   let signupNameOk = false, claimNameOk = false;
-  let statView = "share", statSort = "rarity";
+  let statView = "share", statSort = "rarity", barsBuilt = false, barsAnimated = false;
+  const barRows = [];
 
   const cps = () => 2 + s.levels.speed;
   const charges = () => 5 + s.levels.reserve;
@@ -748,29 +749,55 @@
     $("statSort").title = statSort === "rarity" ? "Rarity order" : "Most pulled";
 
     const maxCount = Math.max(1, ...s.collection);
+    // Stable rows: build once, then update in place. Rebuilding them every
+    // render killed the width transition and made the bars flicker/restart.
+    if (!barsBuilt) {
+      barsBuilt = true;
+      rarities.forEach((r, i) => {
+        const box = make("div", undefined, "stat-bar-row");
+        const top = make("div", undefined, "barTop");
+        const name = make("span", "???"), right = make("small");
+        top.append(name, right);
+        const bar = make("div", undefined, "bar stat-bar"), fill = make("i");
+        fill.style.background = r[3];
+        const tick = make("i", undefined, "exp-tick");
+        fill.append(tick);
+        bar.append(fill); box.append(top, bar);
+        $("bars").append(box);
+        barRows[i] = { box, name, right, fill, tick };
+      });
+    }
     const order = rarities.map((r, i) => i);
     if (statSort === "count") order.sort((a, b) => s.collection[b] - s.collection[a]);
-    $("bars").replaceChildren(...order.map(i => {
+    const firstShow = $("stats").hidden === false && !barsAnimated;
+    const animate = firstShow && moving();
+    const container = $("bars");
+    order.forEach(i => container.append(barRows[i].box)); // reorders without destroying nodes
+    order.forEach((i, pos) => {
       const r = rarities[i], n = s.collection[i], pShare = total ? n / total : 0;
       const pOdds = w[i] / wSum, exp = total ? total * pOdds : 0;
-      const box = make("div", undefined, "stat-bar-row" + (n ? "" : " undiscovered"));
-      const top = make("div", undefined, "barTop");
-      const name = make("span", n ? r[0] : "???");
+      const { box, name, right, fill, tick } = barRows[i];
+      box.classList.toggle("undiscovered", !n);
+      name.textContent = n ? r[0] : "???";
       name.style.color = n ? r[3] : "";
-      const right = make("small", num(n) + " · " + percent(pShare));
-      top.append(name, right);
-      const bar = make("div", undefined, "bar stat-bar"), fill = make("i");
+      right.textContent = num(n) + " · " + percent(pShare);
+      tick.hidden = !(statView === "share" && total);
+      tick.style.left = (Math.max(0, Math.min(100, pOdds * 100))) + "%";
+      tick.title = "~" + num(Math.round(exp)) + " expected";
       const pct = statView === "share" ? pShare * 100 : (n / maxCount * 100);
-      fill.style.width = pct + "%"; fill.style.background = r[3]; fill.style.minWidth = n ? "2px" : "0";
-      bar.append(fill);
-      if (statView === "share" && total) {
-        const tick = make("i", undefined, "exp-tick");
-        tick.style.left = (pOdds * 100) + "%";
-        tick.title = "~" + num(Math.round(exp)) + " expected";
-        bar.append(tick);
+      fill.style.minWidth = n ? "2px" : "0";
+      if (animate) {
+        fill.style.transition = "none";
+        fill.style.width = "0%";
+        void fill.offsetWidth; // commit the start frame, then transition to the target
+        fill.style.transition = "";
+        fill.style.width = pct + "%";
+        fill.style.transitionDelay = (pos * 45) + "ms";
+      } else {
+        fill.style.width = pct + "%";
       }
-      box.append(top, bar); return box;
-    }));
+    });
+    if (firstShow) barsAnimated = true;
   }
   document.querySelectorAll("[data-stat-view]").forEach(b => {
     b.onclick = () => { statView = b.dataset.statView; renderStats(); };
@@ -1146,6 +1173,7 @@
         navEl.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - navEl.clientWidth / 2, behavior: still() ? "auto" : "smooth" });
       }
       sfx.tab();
+      if (page === "stats") barsAnimated = false; // replay the clean grow-in each time Statistics opens
       if (page === "global") { loadLeaderboard(); loadWorldCounts(); loadFeed(); }
       if (wasActive !== autoActive()) resetClock();
       render();

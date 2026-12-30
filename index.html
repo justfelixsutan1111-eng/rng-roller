@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>RNG Roller — 0.6 Beta</title>
-  <link rel="stylesheet" href="style.css?v=0.6">
+  <title>RNG Roller — 0.61 Beta</title>
+  <link rel="stylesheet" href="style.css?v=0.61">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="script.js?v=0.6.2"></script>
+  <script defer src="script.js?v=0.61"></script>
 </head>
 <body>
   <main>
@@ -14,7 +14,7 @@
       <h1 class="game-title">RNG <span>Roller</span></h1>
       <div class="mast-right">
         <button id="accountPill" class="pill" type="button">Sign in</button>
-        <span class="tag">0.6 Beta</span>
+        <span class="tag">0.61 Beta</span>
       </div>
     </header>
 
@@ -187,6 +187,15 @@
     <section id="log" class="page" tabindex="-1" hidden>
       <article>
         <h2>Changelog</h2>
+
+        <h3>0.61 Beta · Bug fixes</h3>
+        <ul>
+          <li>Fixed the broken Rarities animation in Statistics — bars now grow in cleanly instead of flickering and restarting.</li>
+          <li>Roll progress now syncs to the cloud promptly instead of only on buys and settings changes.</li>
+          <li>Fixed possible crashes in the Global Leaderboard and Live Feed for accounts without usernames.</li>
+          <li>Statistics now shows a signed net Focus fee (−$ when perfect-hit bonuses make Focus profitable).</li>
+          <li>Settings toggles no longer desync while the sign-in pop-up is open.</li>
+        </ul>
 
         <h3>0.6 Beta · Loss mechanics</h3>
         <ul>
